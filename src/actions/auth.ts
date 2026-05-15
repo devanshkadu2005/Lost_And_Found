@@ -88,6 +88,19 @@ export async function getCurrentUser() {
     return upgraded;
   }
 
+  if (!profile) {
+    return {
+      id: "pending",
+      authId: user.id,
+      email: user.email!,
+      name: user.user_metadata?.full_name || "New User",
+      role: "STUDENT",
+      status: "ACTIVE",
+      onboardingComplete: false,
+      badges: []
+    } as any;
+  }
+
   return profile;
 }
 
