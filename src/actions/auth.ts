@@ -98,7 +98,7 @@ export async function getCurrentUser() {
       status: "ACTIVE",
       onboardingComplete: false,
       badges: []
-    } as any;
+    } as unknown as NonNullable<typeof profile>;
   }
 
   return profile;
