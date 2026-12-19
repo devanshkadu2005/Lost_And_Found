@@ -1,71 +1,102 @@
-# Campus Lost & Found Platform
+# Campus Lost & Found
 
-A comprehensive, production-ready Lost and Found management system designed specifically for campus environments, universities, and large organizations. 
+A website where students report lost and found items, hear about likely matches, and claim items by proving they own them.
 
-This platform streamlines the process of recovering lost belongings through intelligent matching algorithms, secure ownership verification, and real-time user communication, ensuring a trustworthy and efficient recovery workflow.
+Demo video: TODO add link
 
----
+![List of reported items](docs/screenshots/items.jpg)
 
-## Architecture & Tech Stack
+## What it does
 
-This project is built on a modern, scalable, and type-safe architecture:
+Students sign in with Google and report something they lost or found, with photos.
+The site compares new reports with open ones and notifies both people about likely matches.
+An owner claims a found item with proof, and the finder or an admin approves or rejects it.
 
-- **Framework:** [Next.js 16](https://nextjs.org/) (App Router, Server Components, Server Actions)
-- **Database:** PostgreSQL hosted via [Supabase](https://supabase.com/)
-- **ORM:** [Prisma](https://www.prisma.io/)
-- **Authentication:** Supabase Auth with Google sign-in
-- **Real-Time Engine:** Supabase WebSockets (Postgres Changes)
-- **Styling:** [Tailwind CSS](https://tailwindcss.com/) with [shadcn/ui](https://ui.shadcn.com/)
+## How it works
 
----
+```mermaid
+flowchart LR
+    B[Browser] -->|pages and server actions| N[Next.js server]
+    B -->|Google sign-in| A[Supabase Auth]
+    B -->|photo upload| S[Supabase Storage]
+    N -->|checks the session| A
+    N -->|Prisma| D[(Postgres on Supabase)]
+    D -->|Realtime: new messages and notifications| B
+```
 
-## Key Features & Capabilities
+1. A student reports a lost or found item. A server action checks the input and saves it.
+2. The matcher looks at open reports of the opposite kind in the same category. It scores shared words, how close the dates are and shared location words, and notifies both people when the score reaches 50 out of 110.
+3. Someone claims a found item by describing something only the owner would know. This opens a chat between the claimant and the finder, visible to those two.
+4. The finder or an admin approves or rejects the claim on the item page. A rejected item goes back to the list.
+5. When the finder marks an approved item as returned, they earn a badge on their dashboard.
 
-### 1. Intelligent Matching Engine
-When someone reports a lost or found item, it is compared with open reports of the opposite kind in the same category, scoring shared words, how close the dates are and shared location words. Both reporters are notified of likely matches.
+![A finder reviewing a claim](docs/screenshots/claim-review.jpg)
 
-### 2. Secure Ownership Verification (Claims)
-Someone who recognises a found item submits a claim with proof of ownership, such as a serial number or a mark only the owner would know. The finder or an admin approves or rejects it on the item page.
+![The chat opened by a claim](docs/screenshots/chat.jpg)
 
-### 3. Real-Time Communication
-People do not have to share contact details. Claiming an item or messaging the reporter opens a chat between those two people only. Supabase Realtime delivers new messages and notifications without reloading the page.
+Admins can remove items and suspend users. A suspended user cannot report, claim or message, and cannot delete the account to start again. When a user deletes their account, their items, claims and chats are removed and the name and email on the remaining record are blanked.
 
-### 4. Reputation & Gamification
-Users earn badges, such as "Honest Finder", when an item with an approved claim is marked as returned.
+The server reads and writes the database through Prisma. Row Level Security (`prisma/rls.sql`) stops the public key in the browser from doing the same. Photos are in public storage buckets, so anyone who has a photo's link can open it.
 
-### 5. Administration & Moderation
-The system includes robust moderation tools for campus administrators:
-- **Super Admin:** the account named in `SUPER_ADMIN_EMAIL`; its role cannot be changed from the admin screens.
-- **User Management Dashboard:** Administrators can view user activity metrics, escalate privileges, and enforce platform rules.
-- **Suspension Controls:** suspended users cannot report, claim or message, and cannot delete their account to start again.
+## Tech stack
 
-### 6. Privacy & Data Anonymization
-Compliance with data privacy standards is handled via a specialized deletion protocol. When a user deletes their account, the system hard-deletes all associated items, claims, and messages. However, to preserve the integrity of administrative audit logs, the core User record undergoes graceful anonymization—scrambling personal identifiers while maintaining foreign key relations for historical audits.
+| Tool | Why it was chosen |
+|---|---|
+| Next.js (App Router, server actions) | Pages and server code in one project, with no separate API to write |
+| TypeScript | Catches wrong field names and types before the app runs |
+| Prisma | The database tables are described in one file and queries are type-checked |
+| Supabase Postgres | Hosted database with a free tier |
+| Supabase Auth, Storage, Realtime | Google sign-in, photo uploads and live updates without running extra servers |
+| Tailwind CSS and shadcn/ui | Ready, accessible components that can be edited in the repo |
+| Zod | Checks form input on the server |
 
----
+## Run it locally
 
-## Local Development
+You need Node.js 22.18 or newer and a Supabase project with:
 
-You need Node.js 22.18 or newer and a Supabase project with a public storage bucket named `item-images` and Google sign-in turned on.
+- two public storage buckets, `item-images` and `claim-images`
+- Google sign-in turned on (Authentication, Providers)
+- `http://localhost:3000/auth/callback` added to the allowed redirect URLs
 
 ```bash
+git clone https://github.com/devanshkadu2005/Lost_And_Found.git
+cd Lost_And_Found
 npm install
-cp .env.example .env      # fill in your Supabase values
-npx prisma db push        # creates the tables
-node prisma/seed.ts      # adds the item categories
+cp .env.example .env
+```
+
+Fill in `.env` with your Supabase values, then:
+
+```bash
+npx prisma db push
+node prisma/seed.ts
 npm run dev
 ```
 
-Then run `prisma/rls.sql` once in the Supabase SQL editor. It locks the tables so the public key in the browser cannot read or change them, and turns on photo uploads and live messages.
-
-Open `http://localhost:3000`.
+Run `prisma/rls.sql` once in the Supabase SQL editor, then open `http://localhost:3000`.
 
 ### Tests
 
-The tests run the real server actions against a throwaway local database, which they empty.
+The tests use a throwaway local database and empty it. In one terminal, start the database and leave it running:
 
 ```bash
-npx prisma dev            # prints a postgres:// address; use it as DATABASE_URL and DIRECT_URL
+npx prisma dev
+```
+
+In a second terminal, set both variables to the `postgres://` address it shows:
+
+```bash
+export DATABASE_URL="postgres://..." DIRECT_URL="postgres://..."
 npx prisma db push
 npm test
 ```
+
+In PowerShell use `$env:DATABASE_URL = "postgres://..."` and the same for `DIRECT_URL`.
+
+## My role
+
+TODO
+
+## Credits
+
+TODO

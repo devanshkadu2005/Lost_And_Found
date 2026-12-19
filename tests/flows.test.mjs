@@ -15,6 +15,7 @@ const { createClaim, reviewClaim } = await import("@/actions/claims");
 const { getOrCreateConversation, getConversationMessages } = await import("@/actions/messages");
 const { updateItemStatus } = await import("@/actions/items");
 const { deleteAccount } = await import("@/actions/auth");
+const { findMatches } = await import("@/actions/matching");
 
 const as = (user) => (globalThis.authUser = { id: user.authId, email: user.email });
 const person = (name, extra = {}) =>
@@ -95,6 +96,21 @@ test("a suspended account cannot delete itself", async () => {
   const banned = await person("banned", { status: "SUSPENDED" });
   as(banned);
   assert.match((await deleteAccount()).error, /Suspended/);
+});
+
+test("a similar lost report matches a found item and tells both people", async () => {
+  const found = await foundItem();
+  const lost = await prisma.item.create({
+    data: {
+      userId: asker.id, type: "LOST", title: "Black phone", description: "Lost near the library gate",
+      categoryId: category.id, dateOccurred: new Date(), locationText: "Library",
+    },
+  });
+  await findMatches(lost.id);
+  const told = await prisma.notification.findMany({
+    where: { type: "MATCH_FOUND", referenceId: `${lost.id}:${found.id}` },
+  });
+  assert.deepEqual(told.map((n) => n.userId).sort(), [asker.id, finder.id].sort());
 });
 
 test("an account with chats can be deleted", async () => {
