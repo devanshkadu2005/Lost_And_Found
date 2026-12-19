@@ -104,7 +104,7 @@ export async function createClaim(formData: FormData) {
     data: {
       conversationId: conversation.id,
       senderId: user.id,
-      content: `📋 **Claim submitted**\n\n${parsed.data.proofText}${imageUrls.length > 0 ? `\n\n📎 ${imageUrls.length} photo(s) attached as proof` : ""}`,
+      content: `📋 Claim submitted:\n\n${parsed.data.proofText}${imageUrls.length > 0 ? `\n\n📎 ${imageUrls.length} photo(s) attached as proof` : ""}`,
     },
   });
 
