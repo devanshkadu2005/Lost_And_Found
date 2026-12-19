@@ -10,10 +10,10 @@ This platform streamlines the process of recovering lost belongings through inte
 
 This project is built on a modern, scalable, and type-safe architecture:
 
-- **Framework:** [Next.js 15](https://nextjs.org/) (App Router, Server Components, Server Actions)
+- **Framework:** [Next.js 16](https://nextjs.org/) (App Router, Server Components, Server Actions)
 - **Database:** PostgreSQL hosted via [Supabase](https://supabase.com/)
 - **ORM:** [Prisma](https://www.prisma.io/)
-- **Authentication:** Supabase Auth (Email & OAuth providers)
+- **Authentication:** Supabase Auth with Google sign-in
 - **Real-Time Engine:** Supabase WebSockets (Postgres Changes)
 - **Styling:** [Tailwind CSS](https://tailwindcss.com/) with [shadcn/ui](https://ui.shadcn.com/)
 
@@ -22,22 +22,22 @@ This project is built on a modern, scalable, and type-safe architecture:
 ## Key Features & Capabilities
 
 ### 1. Intelligent Matching Engine
-The core of the platform is an automated matching engine. When a user reports a lost or found item, the system analyzes the item's category, descriptive tags, date occurred, and location. It then computes similarity scores against existing database entries to proactively suggest potential matches to both the loser and the finder, minimizing manual searching.
+When someone reports a lost or found item, it is compared with open reports of the opposite kind in the same category, scoring shared words, how close the dates are and shared location words. Both reporters are notified of likely matches.
 
 ### 2. Secure Ownership Verification (Claims)
-To prevent theft and fraudulent claims, the platform implements a strict verification workflow. When a user identifies a potential match, they must submit a formal "Claim." This claim requires providing unique proof of ownership (e.g., serial numbers, specific physical damage, internal receipts). The finder (or a designated administrator) reviews this proof before the item is handed over.
+Someone who recognises a found item submits a claim with proof of ownership, such as a serial number or a mark only the owner would know. The finder or an admin approves or rejects it on the item page.
 
 ### 3. Real-Time Communication
-The platform eliminates the need for users to exchange personal contact information. Once a claim is initiated or a match is accepted, a secure, dedicated chat room is instantiated. Powered by Supabase WebSockets, the messaging interface operates in real-time. Furthermore, global WebSocket listeners ensure that users receive instant notification updates and unread count badges across the entire application without requiring page reloads.
+People do not have to share contact details. Claiming an item or messaging the reporter opens a chat between those two people only. Supabase Realtime delivers new messages and notifications without reloading the page.
 
 ### 4. Reputation & Gamification
-To encourage participation and honesty, the platform utilizes a Trust Badge system. Users earn reputation badges (such as "Honest Finder") for successfully returning items to their rightful owners. To prevent exploitation, the system algorithmically verifies that reputation points are only awarded upon the completion of an accepted match or an approved claim.
+Users earn badges, such as "Honest Finder", when an item with an approved claim is marked as returned.
 
 ### 5. Administration & Moderation
 The system includes robust moderation tools for campus administrators:
-- **Immutable Root Access:** Support for a hardcoded Super Admin role that cannot be degraded or removed.
+- **Super Admin:** the account named in `SUPER_ADMIN_EMAIL`; its role cannot be changed from the admin screens.
 - **User Management Dashboard:** Administrators can view user activity metrics, escalate privileges, and enforce platform rules.
-- **Suspension Controls:** Malicious or spamming users can be globally suspended. The application utilizes secure middleware and Server Action verification to instantly lock suspended accounts out of mutation endpoints.
+- **Suspension Controls:** suspended users cannot report, claim or message, and cannot delete their account to start again.
 
 ### 6. Privacy & Data Anonymization
 Compliance with data privacy standards is handled via a specialized deletion protocol. When a user deletes their account, the system hard-deletes all associated items, claims, and messages. However, to preserve the integrity of administrative audit logs, the core User record undergoes graceful anonymization—scrambling personal identifiers while maintaining foreign key relations for historical audits.
@@ -46,17 +46,26 @@ Compliance with data privacy standards is handled via a specialized deletion pro
 
 ## Local Development
 
-To run the platform locally, ensure you have Node.js installed, then execute:
+You need Node.js 22.18 or newer and a Supabase project with a public storage bucket named `item-images` and Google sign-in turned on.
 
 ```bash
-# Install dependencies
 npm install
-
-# Generate Prisma Client
-npx prisma generate
-
-# Run the development server
+cp .env.example .env      # fill in your Supabase values
+npx prisma db push        # creates the tables
+node prisma/seed.ts      # adds the item categories
 npm run dev
 ```
 
-Navigate to `http://localhost:3000` to interact with the application.
+Then run `prisma/rls.sql` once in the Supabase SQL editor. Without it, the public key in the browser can read and change the tables.
+
+Open `http://localhost:3000`.
+
+### Tests
+
+The tests run the real server actions against a throwaway local database, which they empty.
+
+```bash
+npx prisma dev            # prints a postgres:// address; use it as DATABASE_URL and DIRECT_URL
+npx prisma db push
+npm test
+```
