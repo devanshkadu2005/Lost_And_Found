@@ -4,7 +4,9 @@ import { NextResponse } from "next/server";
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/dashboard";
+  // Only a path on this site; "@evil.com" would otherwise change the host
+  const requested = searchParams.get("next");
+  const next = requested?.startsWith("/") ? requested : "/dashboard";
 
   if (code) {
     const supabase = await createClient();

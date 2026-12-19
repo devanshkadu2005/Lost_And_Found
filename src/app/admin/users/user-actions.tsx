@@ -26,7 +26,7 @@ export function UserActions({ user, currentAdminRole }: UserActionsProps) {
   const [isPending, startTransition] = useTransition();
 
   const handleRoleToggle = () => {
-    if (user.email === "devakadu2007@gmail.com") {
+    if (user.role === "SUPER_ADMIN") {
       toast.error("Cannot modify the Super Admin.");
       return;
     }
@@ -40,7 +40,7 @@ export function UserActions({ user, currentAdminRole }: UserActionsProps) {
   };
 
   const handleSuspendToggle = () => {
-    if (user.email === "devakadu2007@gmail.com") {
+    if (user.role === "SUPER_ADMIN") {
       toast.error("Cannot suspend the Super Admin.");
       return;
     }
@@ -56,7 +56,7 @@ export function UserActions({ user, currentAdminRole }: UserActionsProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        disabled={isPending || user.email === "devakadu2007@gmail.com"}
+        disabled={isPending || user.role === "SUPER_ADMIN"}
         className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground h-8 w-8"
       >
         <MoreVertical className="h-4 w-4" />

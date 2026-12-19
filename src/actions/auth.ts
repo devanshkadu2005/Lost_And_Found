@@ -78,7 +78,7 @@ export async function getCurrentUser() {
     include: { badges: true },
   });
 
-  if (profile && profile.email === "devakadu2007@gmail.com" && profile.role !== "SUPER_ADMIN") {
+  if (profile && profile.email === process.env.SUPER_ADMIN_EMAIL && profile.role !== "SUPER_ADMIN") {
     // Auto-upgrade the main admin
     const upgraded = await prisma.user.update({
       where: { id: profile.id },
@@ -129,6 +129,8 @@ export async function deleteAccount() {
   const user = await getCurrentUser();
   if (!user) return { error: "Not authenticated" };
   if (user.role === "SUPER_ADMIN") return { error: "Super Admin cannot be deleted." };
+  // Otherwise deleting and signing up again would lift the suspension
+  if (user.status === "SUSPENDED") return { error: "Suspended accounts cannot be deleted." };
 
   // Get all items reported by the user
   const userItems = await prisma.item.findMany({

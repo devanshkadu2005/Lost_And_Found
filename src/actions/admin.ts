@@ -8,7 +8,7 @@ import { revalidatePath } from "next/cache";
 // Middleware isn't perfect for DB checks, so we double-check here
 export async function requireAdmin() {
   const user = await getCurrentUser();
-  if (!user || (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN")) {
+  if (!user || user.status === "SUSPENDED" || (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN")) {
     redirect("/");
   }
   return user;
@@ -108,7 +108,7 @@ export async function toggleAdminRole(userId: string, makeAdmin: boolean) {
   }
 
   const userToUpdate = await prisma.user.findUnique({ where: { id: userId } });
-  if (!userToUpdate || userToUpdate.email === "devakadu2007@gmail.com") {
+  if (!userToUpdate || userToUpdate.role === "SUPER_ADMIN") {
     return { error: "Cannot modify this user's role." };
   }
 
@@ -125,7 +125,7 @@ export async function toggleUserSuspension(userId: string, suspend: boolean) {
   const admin = await requireAdmin();
   
   const userToUpdate = await prisma.user.findUnique({ where: { id: userId } });
-  if (!userToUpdate || userToUpdate.email === "devakadu2007@gmail.com") {
+  if (!userToUpdate || userToUpdate.role === "SUPER_ADMIN") {
     return { error: "Cannot modify this user's status." };
   }
 
