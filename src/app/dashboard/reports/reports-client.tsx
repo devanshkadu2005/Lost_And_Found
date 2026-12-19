@@ -139,7 +139,7 @@ export function ReportsClient({ items }: ReportsClientProps) {
                           Reopen Report
                         </DropdownMenuItem>
                       )}
-                      {item.status === "ACTIVE" && (
+                      {(item.status === "ACTIVE" || item.status === "CLAIMED") && (
                         <>
                           <DropdownMenuItem onClick={() => handleStatusChange(item.id, "RETURNED")}>
                             <CheckCircle className="mr-2 h-4 w-4 text-emerald-500" />

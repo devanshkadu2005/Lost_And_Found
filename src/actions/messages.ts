@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
+import { openConversation } from "@/lib/conversation";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
@@ -28,23 +29,7 @@ export async function getOrCreateConversation(itemId: string) {
   if (!item) return null;
   if (item.userId === user.id) return null; // Can't message yourself
 
-  // Check existing conversation
-  const existing = await prisma.conversation.findUnique({
-    where: { itemId },
-  });
-
-  if (existing) return existing;
-
-  // Create new conversation
-  const conversation = await prisma.conversation.create({
-    data: {
-      itemId,
-      participant1Id: item.userId,
-      participant2Id: user.id,
-    },
-  });
-
-  return conversation;
+  return openConversation(item.id, item.userId, user.id);
 }
 
 export async function sendMessage(formData: FormData) {

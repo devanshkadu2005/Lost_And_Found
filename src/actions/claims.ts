@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
+import { openConversation } from "@/lib/conversation";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -11,6 +12,10 @@ const claimSchema = z.object({
     .string()
     .min(20, "Please provide detailed proof of ownership (min 20 chars)")
     .max(2000),
+  // Only photos uploaded to our own storage, since the finder will open them
+  imageUrls: z
+    .array(z.url().startsWith(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/`))
+    .max(3),
 });
 
 async function getAuthenticatedUser() {
@@ -52,14 +57,13 @@ export async function createClaim(formData: FormData) {
 
   const parsed = claimSchema.safeParse({
     proofText: formData.get("proofText"),
+    imageUrls: JSON.parse((formData.get("imageUrls") as string) || "[]"),
   });
 
   if (!parsed.success) {
     return { error: parsed.error.flatten().fieldErrors };
   }
-
-  const imageUrlsRaw = formData.get("imageUrls") as string;
-  const imageUrls: string[] = imageUrlsRaw ? JSON.parse(imageUrlsRaw) : [];
+  const { imageUrls } = parsed.data;
 
   const claim = await prisma.claim.create({
     data: {
@@ -92,20 +96,8 @@ export async function createClaim(formData: FormData) {
     data: { status: "CLAIMED" },
   });
 
-  // Auto-create a conversation with the proof as the first message
-  let conversation = await prisma.conversation.findUnique({
-    where: { itemId },
-  });
-
-  if (!conversation) {
-    conversation = await prisma.conversation.create({
-      data: {
-        itemId,
-        participant1Id: item.userId,  // finder
-        participant2Id: user.id,      // claimer
-      },
-    });
-  }
+  // The finder and claimant get their own chat, starting with the proof
+  const conversation = await openConversation(itemId, item.userId, user.id);
 
   // Send the claim proof as the first message
   await prisma.message.create({
@@ -130,4 +122,45 @@ export async function createClaim(formData: FormData) {
   revalidatePath(`/items/${itemId}`);
   revalidatePath(`/messages/${conversation.id}`);
   redirect(`/messages/${conversation.id}`);
+}
+
+/** The finder, or an admin, approves or rejects a pending claim. */
+export async function reviewClaim(claimId: string, approve: boolean) {
+  const user = await getAuthenticatedUser();
+  if (!user) redirect("/login");
+
+  const claim = await prisma.claim.findUnique({
+    where: { id: claimId },
+    include: { item: true },
+  });
+  const isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
+  if (!claim || claim.status !== "PENDING" || claim.claimantId === user.id) return;
+  if (claim.item.userId !== user.id && !isAdmin) return;
+
+  const status = approve ? "APPROVED" : "REJECTED";
+  await prisma.claim.update({
+    where: { id: claimId },
+    data: { status, adminId: isAdmin ? user.id : null },
+  });
+
+  // A rejected claim puts the item back up for its real owner
+  if (!approve && claim.item.status === "CLAIMED") {
+    await prisma.item.update({ where: { id: claim.itemId }, data: { status: "ACTIVE" } });
+  }
+
+  await prisma.notification.create({
+    data: {
+      userId: claim.claimantId,
+      type: `CLAIM_${status}`,
+      title: approve ? "Claim approved" : "Claim rejected",
+      body: `Your claim on "${claim.item.title}" was ${status.toLowerCase()}`,
+      referenceType: "Claim",
+      referenceId: claimId,
+    },
+  });
+  await prisma.auditLog.create({
+    data: { userId: user.id, action: `${status}_CLAIM`, entityType: "Claim", entityId: claimId },
+  });
+
+  revalidatePath(`/items/${claim.itemId}`);
 }

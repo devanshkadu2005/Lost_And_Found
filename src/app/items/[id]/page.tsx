@@ -2,6 +2,7 @@ import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/actions/auth";
+import { reviewClaim } from "@/actions/claims";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -64,6 +65,14 @@ export default async function ItemDetailPage({ params }: PageProps) {
 
   const currentUser = await getCurrentUser();
   const isOwner = currentUser?.id === item.userId;
+  const canReview =
+    isOwner || currentUser?.role === "ADMIN" || currentUser?.role === "SUPER_ADMIN";
+  const pendingClaims = canReview
+    ? await prisma.claim.findMany({
+        where: { itemId: item.id, status: "PENDING" },
+        include: { claimant: { select: { name: true } }, images: true },
+      })
+    : [];
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -258,6 +267,28 @@ export default async function ItemDetailPage({ params }: PageProps) {
                   </Link>
                 </div>
               )}
+
+              {pendingClaims.map((claim) => (
+                <Card key={claim.id}>
+                  <CardContent className="p-4 space-y-3 text-sm">
+                    <p className="font-medium">Claim from {claim.claimant.name}</p>
+                    <p className="whitespace-pre-wrap text-muted-foreground">{claim.proofText}</p>
+                    {claim.images.map((img, i) => (
+                      <a key={img.id} href={img.imageUrl} target="_blank" rel="noreferrer" className="block underline">
+                        Proof photo {i + 1}
+                      </a>
+                    ))}
+                    <div className="grid grid-cols-2 gap-2">
+                      <form action={reviewClaim.bind(null, claim.id, true)}>
+                        <button className={cn(buttonVariants(), "w-full")}>Approve</button>
+                      </form>
+                      <form action={reviewClaim.bind(null, claim.id, false)}>
+                        <button className={cn(buttonVariants({ variant: "outline" }), "w-full")}>Reject</button>
+                      </form>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
 
               {isOwner && (
                 <Card className="border-amber-500/20 bg-amber-500/5">

@@ -125,7 +125,7 @@ model Item {
   lostMatches       Match[]    @relation("LostItem")
   foundMatches      Match[]    @relation("FoundItem")
   claims            Claim[]
-  conversation      Conversation?
+  conversations     Conversation[]
 
   @@index([type, status])
   @@index([categoryId])
@@ -197,7 +197,7 @@ model ClaimImage {
 
 model Conversation {
   id             String             @id @default(cuid())
-  itemId         String             @unique @map("item_id")
+  itemId         String             @map("item_id")
   participant1Id String             @map("participant_1_id")
   participant2Id String             @map("participant_2_id")
   status         ConversationStatus @default(ACTIVE)
@@ -210,6 +210,8 @@ model Conversation {
   participant2   User               @relation("Participant2", fields: [participant2Id], references: [id])
   messages       Message[]
 
+  // One chat per item and person who contacts the finder or owner
+  @@unique([itemId, participant2Id])
   @@map("conversations")
 }
 
@@ -224,7 +226,7 @@ model Message {
   createdAt      DateTime     @default(now()) @map("created_at")
 
   // Relations
-  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender         User         @relation("SentMessages", fields: [senderId], references: [id])
 
   @@index([conversationId, createdAt])
