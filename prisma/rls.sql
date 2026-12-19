@@ -31,3 +31,15 @@ create policy "own conversations" on public.conversations for select to authenti
 drop policy if exists "own messages" on public.messages;
 create policy "own messages" on public.messages for select to authenticated
   using (conversation_id in (select id from public.conversations));
+
+-- The browser listens for new rows and needs read access for that
+grant select on public.conversations, public.messages, public.notifications to authenticated;
+do $$ begin
+  alter publication supabase_realtime add table public.messages, public.notifications;
+exception when duplicate_object then null;
+end $$;
+
+-- Signed-in users may upload item photos to the "item-images" bucket
+drop policy if exists "upload item photos" on storage.objects;
+create policy "upload item photos" on storage.objects for insert to authenticated
+  with check (bucket_id = 'item-images');

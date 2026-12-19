@@ -56,7 +56,7 @@ node prisma/seed.ts      # adds the item categories
 npm run dev
 ```
 
-Then run `prisma/rls.sql` once in the Supabase SQL editor. Without it, the public key in the browser can read and change the tables.
+Then run `prisma/rls.sql` once in the Supabase SQL editor. It locks the tables so the public key in the browser cannot read or change them, and turns on photo uploads and live messages.
 
 Open `http://localhost:3000`.
 
