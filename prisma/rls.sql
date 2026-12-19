@@ -39,7 +39,7 @@ do $$ begin
 exception when duplicate_object then null;
 end $$;
 
--- Signed-in users may upload item photos to the "item-images" bucket
-drop policy if exists "upload item photos" on storage.objects;
-create policy "upload item photos" on storage.objects for insert to authenticated
-  with check (bucket_id = 'item-images');
+-- Signed-in users may upload photos to the "item-images" and "claim-images" buckets
+drop policy if exists "upload photos" on storage.objects;
+create policy "upload photos" on storage.objects for insert to authenticated
+  with check (bucket_id in ('item-images', 'claim-images'));
