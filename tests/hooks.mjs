@@ -9,6 +9,7 @@ const stubs = {
     "export const createClient = async () => ({ auth: { getUser: async () => ({ data: { user: globalThis.authUser ?? null } }) } });",
   "next/navigation": "export function redirect(url) { throw new Error('redirect ' + url); }",
   "next/cache": "export function revalidatePath() {}",
+  "next/server": "export const after = (task) => task();",
 };
 
 registerHooks({

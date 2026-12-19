@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { findMatches } from "./matching";
 import { checkAndAwardBadges } from "./badges";
@@ -85,7 +86,8 @@ export async function createLostItem(formData: FormData) {
   });
 
   // Run auto-matching (don't await — runs in background)
-  findMatches(item.id).catch(console.error);
+  // Runs after the response; a bare promise can be cut off on Vercel
+  after(() => findMatches(item.id).catch(console.error));
 
   revalidatePath("/items");
   revalidatePath("/dashboard");
@@ -146,7 +148,8 @@ export async function createFoundItem(formData: FormData) {
   });
 
   // Run auto-matching
-  findMatches(item.id).catch(console.error);
+  // Runs after the response; a bare promise can be cut off on Vercel
+  after(() => findMatches(item.id).catch(console.error));
 
   revalidatePath("/items");
   revalidatePath("/dashboard");
