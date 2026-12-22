@@ -113,6 +113,17 @@ test("a similar lost report matches a found item and tells both people", async (
   assert.deepEqual(told.map((n) => n.userId).sort(), [asker.id, finder.id].sort());
 });
 
+test("the same category, day and place is not a match without a shared detail", async () => {
+  const bottles = await prisma.category.create({ data: { name: "Water Bottle" } });
+  const report = (type, userId, title) =>
+    prisma.item.create({
+      data: { userId, type, title, description: "", categoryId: bottles.id, dateOccurred: new Date(), locationText: "Library" },
+    });
+  await report("FOUND", finder.id, "Black Milton bottle with a football sticker");
+  assert.deepEqual(await findMatches((await report("LOST", asker.id, "Red steel bottle")).id), []);
+  assert.equal((await findMatches((await report("LOST", asker.id, "Bottle with a football sticker")).id)).length, 1);
+});
+
 test("an account with chats can be deleted", async () => {
   as(finder);
   assert.deepEqual(await deleteAccount(), { success: true });

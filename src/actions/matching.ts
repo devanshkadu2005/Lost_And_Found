@@ -2,10 +2,14 @@
 
 import { prisma } from "@/lib/prisma";
 
+// Score out of 100: shared details up to 60, date up to 25, place up to 15.
+const MATCH_SCORE = 50;
+
 /**
  * Auto-match engine: when a new item is reported, find potential matches.
- * Matching is based on: same category + overlapping keywords in title/description + proximity in date.
- * Score = category match (40) + keyword overlap (40) + date proximity (20)
+ * Every candidate is in the same category, so that earns no points, and neither do words that only
+ * name it ("bottle" in Water Bottle). Date and place together stay below MATCH_SCORE, so a match
+ * always needs at least one shared detail.
  */
 export async function findMatches(itemId: string) {
   const item = await prisma.item.findUnique({
@@ -30,39 +34,31 @@ export async function findMatches(itemId: string) {
 
   const matches: { candidateId: string; score: number }[] = [];
 
+  const categoryWords = extractKeywords(item.category.name);
+  const details = (i: { title: string; description: string }) =>
+    new Set(extractKeywords(i.title + " " + i.description).filter((w) => !categoryWords.includes(w)));
+  const itemDetails = details(item);
+
   for (const candidate of candidates) {
-    let score = 0;
+    // Shared details: 20 each, three are enough for full marks
+    const shared = [...details(candidate)].filter((w) => itemDetails.has(w)).length;
+    let score = Math.min(shared * 20, 60);
 
-    // Category match: +40
-    score += 40;
-
-    // Keyword overlap: +0-40
-    const itemWords = extractKeywords(item.title + " " + item.description);
-    const candWords = extractKeywords(
-      candidate.title + " " + candidate.description
-    );
-    const overlap = itemWords.filter((w) => candWords.includes(w)).length;
-    const maxWords = Math.max(itemWords.length, candWords.length, 1);
-    score += Math.round((overlap / maxWords) * 40);
-
-    // Date proximity: +0-20 (within 7 days = full score, decays after)
+    // Date proximity: +0-25
     const daysDiff = Math.abs(
       (item.dateOccurred.getTime() - candidate.dateOccurred.getTime()) /
         (1000 * 60 * 60 * 24)
     );
-    if (daysDiff <= 1) score += 20;
-    else if (daysDiff <= 3) score += 15;
-    else if (daysDiff <= 7) score += 10;
-    else if (daysDiff <= 14) score += 5;
+    if (daysDiff <= 1) score += 25;
+    else if (daysDiff <= 3) score += 20;
+    else if (daysDiff <= 7) score += 12;
+    else if (daysDiff <= 14) score += 6;
 
-    // Location keyword overlap bonus: +0-10
-    const locWords1 = extractKeywords(item.locationText);
-    const locWords2 = extractKeywords(candidate.locationText);
-    const locOverlap = locWords1.filter((w) => locWords2.includes(w)).length;
-    if (locOverlap > 0) score += Math.min(locOverlap * 5, 10);
+    // Any shared word in the location: +15
+    const places = extractKeywords(candidate.locationText);
+    if (extractKeywords(item.locationText).some((w) => places.includes(w))) score += 15;
 
-    // Only store if score is meaningful (>= 50)
-    if (score >= 50) {
+    if (score >= MATCH_SCORE) {
       matches.push({ candidateId: candidate.id, score });
     }
   }

@@ -29,7 +29,7 @@ flowchart LR
 ```
 
 1. A student reports a lost or found item. A server action checks the input and saves it.
-2. The matcher looks at open reports of the opposite kind in the same category. It scores shared words, how close the dates are and shared location words, and notifies both people when the score reaches 50 out of 110.
+2. The matcher looks at open reports of the opposite kind in the same category. It scores shared details, how close the dates are and the location, and notifies both people when the score reaches 50 out of 100. Date and location alone are never enough, and words that only name the category don't count.
 3. Someone claims a found item by describing something only the owner would know. This opens a chat between the claimant and the finder, visible to those two.
 4. The finder or an admin approves or rejects the claim on the item page. A rejected item goes back to the list.
 5. When the finder marks an approved item as returned, they earn a badge on their dashboard.
