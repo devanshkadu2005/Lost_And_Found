@@ -2,8 +2,6 @@
 
 A website where students report lost and found items, hear about likely matches, and claim items by proving they own them.
 
-Demo video: TODO add link
-
 ![List of reported items](docs/screenshots/items.jpg)
 
 ## What it does
@@ -95,8 +93,8 @@ In PowerShell use `$env:DATABASE_URL = "postgres://..."` and the same for `DIREC
 
 ## My role
 
-TODO
+This is a solo project. I designed and built the site.
 
 ## Credits
 
-TODO
+Interface components from [shadcn/ui](https://ui.shadcn.com). Code under the [MIT licence](LICENSE).
