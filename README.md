@@ -2,6 +2,10 @@
 
 A website where students report lost and found items, hear about likely matches, and claim items by proving they own them.
 
+https://github.com/user-attachments/assets/482baaa1-d3ad-43d9-9bf3-be8b68f0cb0c
+
+The video uses made-up people and a local database.
+
 ![List of reported items](docs/screenshots/items.jpg)
 
 ## What it does
